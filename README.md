@@ -64,7 +64,8 @@ The following tools are available:
 - `rename_tag_in_directory(directory_path_str, old_tag, new_tag, recursive=True, dry_run=False)` – Rename a tag across posts. With `dry_run=True` the tool reports the files it *would* modify without writing anything
 - `validate_date_formats(directory_path_str, field_name="date", expected_format_str="%Y-%m-%d", recursive=True)` – Validate date formats
 
-All file and directory paths must be absolute.
+All file and directory paths must be absolute. Files must have a Markdown extension (`.md`,
+`.markdown`, `.mdown`, `.mkd` or `.mdx`), and a symlink must point at one; anything else is refused.
 
 ### Tag semantics
 

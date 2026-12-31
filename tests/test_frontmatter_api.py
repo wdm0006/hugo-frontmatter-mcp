@@ -1108,3 +1108,49 @@ class TestNonYamlFrontmatterRefused:
         assert r["errors"] == [{"error": TOML_ERROR, "file_path": str(p)}]
         assert r["modified_files"] == []
         assert p.read_bytes() == before
+
+
+class TestNonMarkdownFilesAreRefused:
+    TOOL_CALLS = [
+        lambda path: get_frontmatter(path),
+        lambda path: get_field(path, "title"),
+        lambda path: set_title(path, "$(touch pwned)"),
+        lambda path: set_date(path, "2024-01-01"),
+        lambda path: set_publish_date(path, "2024-01-01"),
+        lambda path: set_description(path, "x"),
+        lambda path: set_draft_status(path, True),
+        lambda path: add_tag(path, "x"),
+        lambda path: remove_tag(path, "x"),
+        lambda path: add_image(path, "x"),
+        lambda path: remove_image(path, "x"),
+    ]
+
+    @pytest.mark.parametrize("call", TOOL_CALLS)
+    def test_non_markdown_file_is_untouched(self, tmp_path, call):
+        target = tmp_path / ".zshrc"
+        target.write_text("alias a=b\n")
+
+        result = call(str(target))
+
+        assert "Not a Markdown file" in result["error"]
+        assert target.read_text() == "alias a=b\n"
+
+    @pytest.mark.parametrize("call", TOOL_CALLS)
+    def test_markdown_symlink_to_non_markdown_file_is_untouched(self, tmp_path, call):
+        target = tmp_path / ".zshrc"
+        target.write_text("alias a=b\n")
+        link = tmp_path / "post.md"
+        link.symlink_to(target)
+
+        result = call(str(link))
+
+        assert "Not a Markdown file" in result["error"]
+        assert target.read_text() == "alias a=b\n"
+
+    @pytest.mark.parametrize("name", ["post.markdown", "POST.MD", "post.mdown"])
+    def test_markdown_extensions_are_accepted(self, tmp_path, name):
+        target = tmp_path / name
+        target.write_text("---\ntitle: old\n---\nbody\n")
+
+        assert "error" not in set_title(str(target), "new")
+        assert get_field(str(target), "title")["value"] == "new"
