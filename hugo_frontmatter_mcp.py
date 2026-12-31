@@ -26,6 +26,7 @@ from yaml import YAMLError  # To catch parsing errors specifically
 mcp_server = FastMCP("HugoFrontmatterMCP")
 
 _EXPECTED_DATE_FORMAT = "%Y-%m-%d"
+_MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdown", ".mkd", ".mdx"}
 _FILE_LOCKS: Dict[str, LockType] = {}
 _FILE_LOCKS_GUARD = threading.Lock()
 
@@ -48,6 +49,8 @@ def _load_post(file_path_str: str) -> Tuple[Optional[frontmatter.Post], Optional
         return None, {"error": f"Path must be absolute: {file_path_str}", "file_path": file_path_str}
     if not file_path.is_file():
         return None, {"error": f"File not found: {file_path_str}", "file_path": file_path_str}
+    if not {file_path.suffix.lower(), file_path.resolve().suffix.lower()} <= _MARKDOWN_SUFFIXES:
+        return None, {"error": f"Not a Markdown file: {file_path_str}", "file_path": file_path_str}
     try:
         with open(file_path, encoding="utf-8") as fh:
             head = fh.read(4).lstrip("\ufeff")
