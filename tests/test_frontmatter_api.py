@@ -109,6 +109,31 @@ class TestGetField:
 
 
 class TestSetTitle:
+    @pytest.mark.parametrize("suffix", [b"\nbody\n", b"\n\n\nbody  \n---\nlast", b"\n", b""])
+    def test_preserves_body_bytes(self, tmp_path, suffix):
+        path = tmp_path / "post.md"
+        original = b"---\ntitle: Old\n---" + suffix
+        path.write_bytes(original)
+
+        assert "error" not in set_title(str(path), "Old")
+        assert path.read_bytes() == original
+
+    def test_preserves_crlf_across_edits(self, tmp_path):
+        path = tmp_path / "post.md"
+        body = b"line 1\r\nline 2\r\n"
+        path.write_bytes(b"---\r\ntitle: Old\r\n---\r\n" + body)
+
+        assert "error" not in set_title(str(path), "New")
+        assert path.read_bytes() == b"---\r\ntitle: New\r\n---\r\n" + body
+        assert "error" not in add_tag(str(path), "tag")
+        assert path.read_bytes() == b"---\r\ntitle: New\r\ntags:\r\n- tag\r\n---\r\n" + body
+
+    def test_adds_frontmatter_to_plain_markdown(self, tmp_path):
+        path = tmp_path / "post.md"
+        path.write_bytes(b"Text\n---\nMore text")
+        assert "error" not in set_title(str(path), "New")
+        assert frontmatter.load(path).content == "Text\n---\nMore text"
+
     def test_set_title(self):
         p = _create_md({"title": "Old"})
         try:

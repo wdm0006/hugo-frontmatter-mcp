@@ -7,8 +7,10 @@
 # ]
 # ///
 
+import copy
 import os
 import pathlib
+import re
 import stat
 import sys
 import tempfile
@@ -74,6 +76,20 @@ def _load_post(file_path_str: str) -> Tuple[Optional[frontmatter.Post], Optional
         return None, {"error": f"Failed to load or parse file: {str(e)}", "file_path": file_path_str}
 
 
+def _serialize_post(path: pathlib.Path, post: frontmatter.Post) -> bytes:
+    """Keep the original Markdown bytes when updating an existing YAML header."""
+    original = path.read_bytes()
+    header = re.match(rb"\A-{3,}[ \t]*(\r?\n).*?^-{3,}[ \t]*(?=\r?$)", original, re.MULTILINE | re.DOTALL)
+    if not header:
+        return frontmatter.dumps(post, sort_keys=False).encode("utf-8")
+
+    # python-frontmatter normalizes whitespace in post.content, including the final newline.
+    metadata_only = copy.copy(post)
+    metadata_only.content = ""
+    data = frontmatter.dumps(metadata_only, sort_keys=False).encode("utf-8")
+    return data.replace(b"\n", header.group(1)) + original[header.end() :]
+
+
 def _save_post(file_path_str: str, post: frontmatter.Post) -> Optional[Dict[str, Any]]:
     """Saves a post object back to its file. Expects an absolute file path.
     Returns None on success, or error_dict on failure.
@@ -82,7 +98,7 @@ def _save_post(file_path_str: str, post: frontmatter.Post) -> Optional[Dict[str,
     if not file_path.is_absolute():
         return {"error": f"Path for saving must be absolute: {file_path_str}", "file_path": file_path_str}
     try:
-        data = frontmatter.dumps(post, sort_keys=False).encode("utf-8")
+        data = _serialize_post(file_path, post)
         target = os.path.realpath(file_path_str)
         fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(target), suffix=".tmp")
         try:
